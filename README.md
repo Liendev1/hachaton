@@ -6,7 +6,7 @@
 
 ## Live Links & Contract Deployment (Solana Devnet)
 
-- **Live Web & API (Vercel):** `https://YOUR-VERCEL-APP.vercel.app`
+- **Live Web & API (Vercel):** `https://hachaton-delta.vercel.app`
 - **Byte Arena Spec:** [`BYTE_GAME_SPEC.md`](./BYTE_GAME_SPEC.md) (upload to `https://app.bytearena.fun/games`)
 - **Solana Network:** Devnet (`https://api.devnet.solana.com`)
 - **Anchor Rust Program Source:** [`programs/byte_royale_arena/src/lib.rs`](./programs/byte_royale_arena/src/lib.rs)
@@ -58,7 +58,7 @@ Because Vercel Serverless Functions are stateless across lambda containers, atta
 1. In your Vercel Project Dashboard → **Storage → Create Database / Marketplace → Upstash Redis → Connect**.
 2. Vercel automatically injects `KV_REST_API_URL` / `KV_REST_API_TOKEN` (or `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN`).
 3. Add environment variable `VITE_SOLANA_PROGRAM_ID=<YOUR_DEVNET_PROGRAM_ID>` after deploying the Anchor program.
-4. Redeploy and verify `GET https://YOUR-VERCEL-APP.vercel.app/api/health` returns `"storageMode": "redis"`.
+4. Redeploy and verify `GET https://hachaton-delta.vercel.app/api/health` returns `"storageMode": "redis"`.
 
 ---
 

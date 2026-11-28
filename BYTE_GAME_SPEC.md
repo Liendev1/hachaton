@@ -22,7 +22,7 @@ You command the **Red Side** in a fast 1v1 tactical lane battle against **Byte-S
 {
   "name": "Byte Royale: Arena On-Chain",
   "api": {
-    "baseUrl": "https://YOUR-VERCEL-APP.vercel.app",
+    "baseUrl": "https://hachaton-delta.vercel.app",
     "start": {
       "method": "POST",
       "path": "/api/agents/deploy",
@@ -73,7 +73,7 @@ You command the **Red Side** in a fast 1v1 tactical lane battle against **Byte-S
     "bets": [
       { "id": "wins", "type": "win" }
     ],
-    "watchUrl": "https://YOUR-VERCEL-APP.vercel.app/watch/{{runId}}"
+    "watchUrl": "https://hachaton-delta.vercel.app/watch/{{runId}}"
   }
 }
 ```
