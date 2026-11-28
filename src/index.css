@@ -1,0 +1,34 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Ajuste estético del botón de Solana Wallet Adapter al tema eSports oscuro */
+.wallet-adapter-wrapper .wallet-adapter-button {
+  background-color: #10b981;
+  color: #020617;
+  font-weight: 700;
+  font-size: 0.75rem;
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 0.5rem;
+}
+
+.wallet-adapter-wrapper .wallet-adapter-button:hover:not([disabled]) {
+  background-color: #34d399;
+}
+
+/* Scrollbar limpia para el Byte Live Log */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #090d16;
+}
+::-webkit-scrollbar-thumb {
+  background: #1e293b;
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #334155;
+}
