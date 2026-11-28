@@ -1,5 +1,5 @@
-import { applyQuitAction, toByteAgentResponse } from '../_lib/simulation';
-import { extractBearerToken, getRunByApiKey, saveRun, setCorsHeaders } from '../_lib/store';
+import { applyQuitAction, toByteAgentResponse } from '../_lib/simulation.js';
+import { extractBearerToken, getRunByApiKey, saveRun, setCorsHeaders } from '../_lib/store.js';
 
 export default async function handler(req: any, res: any) {
   setCorsHeaders(res);

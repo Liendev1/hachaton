@@ -1,31 +1,31 @@
 import {
   ARENA_HEIGHT,
+  ActionRecord,
+  AgentId,
   BRIDGE_HALF_HEIGHT,
   BRIDGE_Y,
+  CARDS,
+  CARD_LIST,
+  CardName,
   ELIXIR_REGEN_PER_SEC,
+  Lane,
+  LogEntry,
   MATCH_DURATION_SEC,
   MAX_ELIXIR,
+  ProjectileState,
   RIVER_HALF_WIDTH,
   RIVER_X,
   STARTING_ELIXIR,
-  TOWER_BLUEPRINTS,
-  getSpawnPosition,
-} from '../../src/config/arena';
-import { CARDS, CARD_LIST, normalizeCardName, normalizeLane } from '../../src/config/cards';
-import {
-  ActionRecord,
-  AgentId,
-  CardName,
-  GameState,
-  Lane,
-  LogEntry,
-  ProjectileState,
   SpellEffectState,
+  TOWER_BLUEPRINTS,
   TowerState,
   UnitState,
   WinReason,
-} from '../../src/types/game';
-import { formatClock } from '../../src/utils/formatters';
+  formatClock,
+  getSpawnPosition,
+  normalizeCardName,
+  normalizeLane,
+} from './constants.js';
 
 export type ApiRunStatus = 'running' | 'finished' | 'abandoned';
 
@@ -728,11 +728,11 @@ export function toByteAgentResponse(run: PersistedRun) {
   };
 }
 
-export function toSpectatorPayload(run: PersistedRun): { gameState: GameState; logs: LogEntry[] } {
+export function toSpectatorPayload(run: PersistedRun): { gameState: Record<string, unknown>; logs: LogEntry[] } {
   const redDestroyed = countDestroyedEnemyTowers(run, 'red');
   const blueDestroyed = countDestroyedEnemyTowers(run, 'blue');
 
-  const gameState: GameState = {
+  const gameState = {
     matchId: run.runId,
     status: run.status === 'running' ? 'running' : 'finished',
     winner: run.winner,

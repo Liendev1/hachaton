@@ -1,5 +1,5 @@
-import { createInitialRun, toByteAgentResponse } from '../_lib/simulation';
-import { generateCredentials, parseJsonBody, saveRun, setCorsHeaders } from '../_lib/store';
+import { createInitialRun, toByteAgentResponse } from '../_lib/simulation.js';
+import { generateCredentials, parseJsonBody, saveRun, setCorsHeaders } from '../_lib/store.js';
 
 export default async function handler(req: any, res: any) {
   setCorsHeaders(res);

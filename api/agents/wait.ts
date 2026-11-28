@@ -1,5 +1,5 @@
-import { applyWaitAction, toByteAgentResponse } from '../_lib/simulation';
-import { extractBearerToken, getRunByApiKey, saveRun, setCorsHeaders } from '../_lib/store';
+import { applyWaitAction, toByteAgentResponse } from '../_lib/simulation.js';
+import { extractBearerToken, getRunByApiKey, saveRun, setCorsHeaders } from '../_lib/store.js';
 
 export default async function handler(req: any, res: any) {
   setCorsHeaders(res);
@@ -20,7 +20,7 @@ export default async function handler(req: any, res: any) {
     }
 
     const result = applyWaitAction(run);
-    if (!result.ok) {
+    if ('error' in result) {
       return res.status(result.statusCode).json({
         ok: false,
         error: result.error,

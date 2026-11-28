@@ -1,5 +1,5 @@
-import { toSpectatorPayload } from './_lib/simulation';
-import { getRunById, getStorageMode, setCorsHeaders } from './_lib/store';
+import { toSpectatorPayload } from './_lib/simulation.js';
+import { getRunById, getStorageMode, setCorsHeaders } from './_lib/store.js';
 
 export default async function handler(req: any, res: any) {
   setCorsHeaders(res);

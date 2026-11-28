@@ -1,11 +1,11 @@
-import { applyPlayAction, toByteAgentResponse } from '../_lib/simulation';
+import { applyPlayAction, toByteAgentResponse } from '../_lib/simulation.js';
 import {
   extractBearerToken,
   getRunByApiKey,
   parseJsonBody,
   saveRun,
   setCorsHeaders,
-} from '../_lib/store';
+} from '../_lib/store.js';
 
 export default async function handler(req: any, res: any) {
   setCorsHeaders(res);
@@ -30,7 +30,7 @@ export default async function handler(req: any, res: any) {
     const lane = typeof body.lane === 'string' ? body.lane : '';
 
     const result = applyPlayAction(run, card, lane);
-    if (!result.ok) {
+    if ('error' in result) {
       return res.status(result.statusCode).json({
         ok: false,
         error: result.error,

@@ -1,4 +1,4 @@
-import { getStorageMode, setCorsHeaders } from './_lib/store';
+import { getStorageMode, setCorsHeaders } from './_lib/store.js';
 
 export default function handler(req: any, res: any) {
   setCorsHeaders(res);

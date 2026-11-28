@@ -1,6 +1,6 @@
 import fs from 'node:fs/promises';
 import crypto from 'node:crypto';
-import type { PersistedRun } from './simulation';
+import type { PersistedRun } from './simulation.js';
 
 const TMP_FILE = '/tmp/byte_royale_runs.json';
 const TTL_SECONDS = 60 * 60 * 24; // 24 horas
