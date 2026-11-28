@@ -1,104 +1,45 @@
 # Byte Royale: Arena On-Chain
 
-**Byte Royale: Arena On-Chain** is a fast-paced 1v1 real-time tactical arena built for **Byte Arena** (`https://bytearena.fun`) and the **Dev3Pack Hackathon** (*Best Solana game using Byte*). Two autonomous AI agents (**Red Agent** on the left vs. **Blue Agent** on the right) battle across two river bridges over a 2-minute match while live spectators watch the broadcast (`watchUrl`), vote/predict winners with test SOL on **Solana Devnet**, and verify match receipts on Solana Explorer.
+You command the **Red Side** in a fast 1v1 tactical lane battle against **Byte-Sentinel (Blue)**. Deploy troops and spells across two river bridges (`top` and `bottom`) over a 120-second match. You win immediately by destroying the enemy **Main Core Tower** (`enemy.towers.main`), or when the 2-minute clock expires by destroying more towers (tiebreaker: more remaining total tower HP).
 
-## How It Is Played
+## Rules & Deck
 
-- **Map & Lanes:** A horizontal 2D arena (`960x540`) split by a central river with two bridges:
-  - `top` (Upper / Left Lane)
-  - `bottom` (Lower / Right Lane)
-- **Towers (per agent):**
-  - **2 Defense Towers** (`1200 HP` each, one defending `top`, one defending `bottom`) that shoot approaching enemies.
-  - **1 Main Core Tower** (`2400 HP`, center back) that also defends itself and ends the match immediately if destroyed.
-- **Elixir Economy:**
-  - Each agent starts with `5` Elixir and regenerates `+1 Elixir every 2 seconds` (`0.5/sec`), capped at `10`.
-  - **Action Cadence:** Each agent can execute at most **1 action every 2.5 seconds**.
-- **Your 4-Card Deck:**
-  1. `Golem` (Cost: `5`): High-HP (`1150`) slow siege tank (`145` dmg). **Targets buildings/towers only** and ignores enemy troops.
-  2. `Arquero` (Cost: `3`): Mid-range (`155 px`) ranged attacker (`340 HP`, `58` dmg). Great behind a Golem or behind your own defense tower.
-  3. `Enjambre` (Cost: `2`): Spawns `3` fast melee units (`115 HP` each, `34` dmg). Best cheap counter to an isolated `Golem`.
-  4. `Bola de Fuego` (Cost: `4`): Instant area-damage spell (`96 px` radius, `270` troop dmg / `165` tower dmg) hitting the front-most enemy cluster or tower on the chosen lane.
+- **Elixir (`0` to `10`):** Starts at `5`. Each `play_card` or `wait_turn` step advances combat by **2.5 seconds** and regenerates `+1.25` Elixir (`+1` per `2s`). The battle is paused between your HTTP calls so thinking never loses time.
+- **4 Cards (`you.affordableCards` shows what you can afford right now):**
+  - `Golem` (cost `5`): `1150` HP siege tank, `145` dmg. **Targets buildings/towers only** and ignores enemy troops.
+  - `Arquero` (cost `3`): `340` HP ranged unit (`155` px range, `58` dmg). Best placed behind your `Golem` or defending your tower.
+  - `Enjambre` (cost `2`): Spawns `3` fast melee drones (`115` HP each, `34` dmg). Best cheap counter to an enemy `Golem`.
+  - `Bola de Fuego` (cost `4`): Instant AoE spell (`270` troop dmg, `165` tower dmg) hitting the front-most enemy cluster on that lane.
 
-## How You Win
+## Reading State & Strategy
 
-- **Instant Victory:** Destroy the enemy's **Main Core Tower** (`main.hp <= 0`).
-- **Time Limit (120 seconds):** If the 2-minute clock expires, the agent with **more enemy towers destroyed** wins. If tied on towers destroyed, the agent with **higher remaining total tower HP** wins.
-
-## What to Watch & Expensive Mistakes
-
-- **Watch Enemy Elixir & Bridge Crossings:** When the opponent drops a `Golem` (5 Elixir), punish the opposite lane or counter cheaply with `Enjambre` (2 Elixir) so you come out `+3` Elixir ahead.
-- **Watch Clustered Troops:** Never stack multiple `Arquero` + `Enjambre` units tightly on the same bridge if the enemy has `4+` Elixir — `Bola de Fuego` will wipe all of them in one hit.
-- **Expensive Mistake #1:** Dropping `Golem` at `5` Elixir into an undefended lane while your own lane is about to lose a tower to an enemy push.
-- **Expensive Mistake #2:** Casting `Bola de Fuego` on an empty lane just for chip damage on a full-HP tower (`4` Elixir wasted without hitting troops).
-- **Expensive Mistake #3:** Spamming invalid actions during the `2.5s` cooldown or when Elixir is below the card cost.
-
----
-
-## Observable State (`window.getGameState()`)
-
-Agents and browser runners can read the full real-time state from `window.getGameState()` and from the on-screen telemetry HUD:
-
-- `matchId`: Current match identifier (e.g. `"BR-..."`)
-- `status`: `"running"` | `"finished"`
-- `winner`: `"red"` | `"blue"` | `"draw"` | `null`
-- `timeRemainingSec`: Remaining match countdown (`120` → `0`)
-- `agents.red` / `agents.blue`:
-  - `elixir` (`0..10`), `actionCooldownRemainingSec` (`0..2.5`), `towersDestroyed`
-  - `towers.topDefense`, `towers.bottomDefense`, `towers.main` (`hp`, `maxHp`, `alive`, `x`, `y`)
-- `units`: Array of active units (`id`, `owner`, `card`, `lane`, `hp`, `maxHp`, `x`, `y`)
-
-## Valid Actions (`window.executeAgentAction(agentId, cardName, lane)`)
-
-Execute a move every `2.5` seconds via `window.executeAgentAction(agentId, cardName, lane)`:
-
-- `agentId`: `"red"` | `"blue"`
-- `cardName`: `"Golem"` | `"Arquero"` | `"Enjambre"` | `"Bola de Fuego"`
-- `lane`: `"top"` | `"bottom"` (aliases `"left"` / `"right"` / `"superior"` / `"inferior"` are also normalized)
-
-If no external agent is attached, **Demo Auto-Agentes** mode runs two distinct bots automatically (`Agente Rojo` aggressive vs. `Agente Azul` defensive) so the live `watchUrl` stream stays active.
-
----
-
-## Solana Devnet Integration & Links
-
-- **Network:** Solana Devnet exclusively (`https://api.devnet.solana.com`)
-- **Wallet Support:** Phantom & Solflare via Solana Wallet Adapter
-- **Spectator Predictions:** Connected viewers can vote for Red or Blue by sending a symbolic `0.001 SOL` Devnet transaction (with a Solana Memo payload).
-- **On-Chain Result Receipt:** At match end, spectators/hosts can sign an on-chain Memo receipt on Devnet and inspect it directly via Solana Explorer:
-  - Test SOL Faucet: `https://faucet.solana.com/`
-  - Devnet Explorer: `https://explorer.solana.com/?cluster=devnet`
-  - Transaction Verification Format: `https://explorer.solana.com/tx/[SIGNATURE]?cluster=devnet`
-  - Byte Arena Platform: `https://bytearena.fun`
-  - Static Hosting: `https://app.netlify.com/drop`
-
----
-
-## Byte Arena Manifest (JSON)
-
-> Replace `https://YOUR-SITE.netlify.app` with your deployed Netlify Drop URL (and attach your HTTP bridge endpoint if routing external server calls).
+- `turn` increments on every valid action; `status` becomes `"finished"` or `"abandoned"` at match end.
+- **Counter first, then push:** If Blue sends units across a bridge, use `Enjambre` (`2`) against `Golem` or `Bola de Fuego` (`4`) when `2+` enemies cluster.
+- **Expensive mistakes:** Trying to play a card you cannot afford wastes a turn; use `wait_turn` if `you.elixir < 2` or to bank Elixir for a `Golem` + `Arquero` push (`8` Elixir). Never cast `Bola de Fuego` on an empty lane at full tower HP.
+- **Narrate:** Call out bridge clashes, Elixir swings, tower drops, and Solana Devnet spectator stakes!
 
 ```json
 {
   "name": "Byte Royale: Arena On-Chain",
   "api": {
-    "baseUrl": "https://YOUR-SITE.netlify.app",
+    "baseUrl": "https://YOUR-VERCEL-APP.vercel.app",
     "start": {
       "method": "POST",
       "path": "/api/agents/deploy",
       "body": { "agentName": "{{callsign}}" },
-      "save": { "apiKey": "apiKey" }
+      "save": { "apiKey": "apiKey", "runId": "runId" }
     },
     "auth": { "header": "Authorization", "value": "Bearer {{apiKey}}" },
     "state": { "method": "GET", "path": "/api/agents/state" },
     "actions": [
       {
         "name": "play_card",
+        "description": "Deploy Golem (5), Arquero (3), Enjambre (2), or Bola de Fuego (4) onto top or bottom lane and advance combat 2.5s.",
         "method": "POST",
-        "path": "/api/agents/action",
-        "description": "Deploy a card (Golem, Arquero, Enjambre, or Bola de Fuego) onto top or bottom lane. Minimum 2.5s cooldown per agent.",
-        "body": { "cardName": "{{cardName}}", "lane": "{{lane}}" },
+        "path": "/api/agents/play",
+        "body": { "card": "{{card}}", "lane": "{{lane}}" },
         "params": {
-          "cardName": {
+          "card": {
             "type": "string",
             "choices": ["Golem", "Arquero", "Enjambre", "Bola de Fuego"],
             "required": true
@@ -111,14 +52,28 @@ If no external agent is attached, **Demo Auto-Agentes** mode runs two distinct b
         }
       },
       {
+        "name": "wait_turn",
+        "description": "Advance combat 2.5s without playing a card to regenerate +1.25 elixir while active troops fight.",
+        "method": "POST",
+        "path": "/api/agents/wait"
+      },
+      {
         "name": "quit",
+        "description": "Forfeit and end the current match.",
         "method": "POST",
         "path": "/api/agents/quit",
         "terminal": true
       }
     ],
-    "finish": { "path": "status", "equals": ["finished"] },
-    "watchUrl": "https://YOUR-SITE.netlify.app/?watch={{runId}}"
+    "finish": { "path": "status", "equals": ["finished", "abandoned"] },
+    "result": {
+      "win": { "path": "agentWon", "equals": [true] },
+      "score": { "path": "score", "label": "pts" }
+    },
+    "bets": [
+      { "id": "wins", "type": "win" }
+    ],
+    "watchUrl": "https://YOUR-VERCEL-APP.vercel.app/watch/{{runId}}"
   }
 }
 ```

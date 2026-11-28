@@ -2,8 +2,10 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { useConnection, useWallet } from '@solana/wallet-adapter-react';
 import { CheckCircle2, Coins, ExternalLink, FileCheck2, Loader2, Sparkles } from 'lucide-react';
 import {
+  BYTE_ROYALE_PROGRAM_ID,
   PREDICTION_AMOUNT_SOL,
   SOLANA_FAUCET_URL,
+  getDevnetAddressExplorerUrl,
   getDevnetTxExplorerUrl,
 } from '../config/solana';
 import {
@@ -75,7 +77,7 @@ export const PredictionPanel: React.FC<Props> = ({
     });
 
     try {
-      const { signature, explorerUrl } = await sendPredictionTransaction({
+      const { signature, explorerUrl, usedAnchorProgram } = await sendPredictionTransaction({
         connection,
         publicKey,
         sendTransaction,
@@ -100,7 +102,7 @@ export const PredictionPanel: React.FC<Props> = ({
         id: `sol-ok-${Date.now()}`,
         timeLabel: 'SOL',
         category: 'solana',
-        message: `Predicción confirmada en Devnet por ${pickLabel} (${PREDICTION_AMOUNT_SOL} SOL).`,
+        message: `Predicción confirmada en Devnet (${usedAnchorProgram ? 'Anchor PDA' : 'SPL Memo'}) por ${pickLabel} (${PREDICTION_AMOUNT_SOL} SOL).`,
         txSignature: signature,
         explorerUrl,
       });
@@ -185,6 +187,26 @@ export const PredictionPanel: React.FC<Props> = ({
         >
           Faucet SOL <ExternalLink className="h-3 w-3" />
         </a>
+      </div>
+
+      {/* Estado del Programa Rust / Anchor en Devnet */}
+      <div className="mb-2.5 flex items-center justify-between rounded-lg border border-slate-800/80 bg-slate-950/60 px-2.5 py-1.5 text-[10px]">
+        <span className="text-slate-400">Contrato Solana:</span>
+        {BYTE_ROYALE_PROGRAM_ID ? (
+          <a
+            href={getDevnetAddressExplorerUrl(BYTE_ROYALE_PROGRAM_ID)}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1 font-mono text-emerald-400 hover:underline"
+          >
+            Anchor PDA ({shortenHash(BYTE_ROYALE_PROGRAM_ID, 5, 4)})
+            <ExternalLink className="h-2.5 w-2.5" />
+          </a>
+        ) : (
+          <span className="font-mono text-amber-300">
+            Modo Memo Devnet (falta VITE_SOLANA_PROGRAM_ID)
+          </span>
+        )}
       </div>
 
       {/* Estado de Wallet */}

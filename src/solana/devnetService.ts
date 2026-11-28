@@ -15,6 +15,14 @@ import {
 } from '../config/solana';
 import { AgentId } from '../types/game';
 import { OnChainResultReceipt } from '../types/solana';
+import {
+  buildInitializeMatchIx,
+  buildPlacePredictionIx,
+  buildRecordMatchResultIx,
+  deriveMatchPda,
+  getConfiguredProgramId,
+  isAnchorProgramDeployed,
+} from './anchorClient';
 
 export async function fetchDevnetBalanceSol(
   connection: Connection,
@@ -38,21 +46,42 @@ export async function sendPredictionTransaction(params: {
   sendTransaction: WalletContextState['sendTransaction'];
   matchId: string;
   pick: AgentId;
-}): Promise<{ signature: string; explorerUrl: string }> {
+}): Promise<{ signature: string; explorerUrl: string; usedAnchorProgram: boolean }> {
   const { connection, publicKey, sendTransaction, matchId, pick } = params;
 
   const lamports = Math.round(PREDICTION_AMOUNT_SOL * LAMPORTS_PER_SOL);
-  const vaultPubkey = new PublicKey(ARENA_DEVNET_VAULT);
   const memoPayload = `BYTE_ROYALE|PREDICT|match=${matchId}|pick=${pick}|amount=${PREDICTION_AMOUNT_SOL}SOL`;
+  const tx = new Transaction();
+  let usedAnchorProgram = false;
 
-  const tx = new Transaction().add(
-    SystemProgram.transfer({
-      fromPubkey: publicKey,
-      toPubkey: vaultPubkey,
-      lamports,
-    }),
-    createMemoInstruction(memoPayload, publicKey)
-  );
+  const programId = getConfiguredProgramId();
+  if (programId && (await isAnchorProgramDeployed(connection))) {
+    const matchPda = deriveMatchPda(programId, matchId);
+    const matchInfo = await connection.getAccountInfo(matchPda, 'confirmed');
+    if (!matchInfo) {
+      tx.add(await buildInitializeMatchIx(programId, publicKey, matchId));
+    }
+    tx.add(
+      await buildPlacePredictionIx({
+        programId,
+        spectator: publicKey,
+        matchId,
+        pick,
+        amountLamports: lamports,
+      })
+    );
+    usedAnchorProgram = true;
+  } else {
+    tx.add(
+      SystemProgram.transfer({
+        fromPubkey: publicKey,
+        toPubkey: new PublicKey(ARENA_DEVNET_VAULT),
+        lamports,
+      })
+    );
+  }
+
+  tx.add(createMemoInstruction(memoPayload, publicKey));
 
   const latestBlockhash = await connection.getLatestBlockhash('confirmed');
   tx.feePayer = publicKey;
@@ -71,6 +100,7 @@ export async function sendPredictionTransaction(params: {
   return {
     signature,
     explorerUrl: getDevnetTxExplorerUrl(signature),
+    usedAnchorProgram,
   };
 }
 
@@ -79,19 +109,63 @@ export async function sendMatchResultTransaction(params: {
   publicKey: PublicKey;
   sendTransaction: WalletContextState['sendTransaction'];
   receipt: OnChainResultReceipt;
-}): Promise<{ signature: string; explorerUrl: string }> {
+}): Promise<{ signature: string; explorerUrl: string; usedAnchorProgram: boolean }> {
   const { connection, publicKey, sendTransaction, receipt } = params;
 
   const memoPayload = `BYTE_ROYALE|RESULT|match=${receipt.matchId}|winner=${receipt.winner}|score=${receipt.redTowersDestroyed}-${receipt.blueTowersDestroyed}|sha256=${receipt.digestHex.slice(0, 16)}`;
+  const tx = new Transaction();
+  let usedAnchorProgram = false;
 
-  const tx = new Transaction().add(
-    createMemoInstruction(memoPayload, publicKey),
-    SystemProgram.transfer({
-      fromPubkey: publicKey,
-      toPubkey: publicKey,
-      lamports: 1,
-    })
-  );
+  const programId = getConfiguredProgramId();
+  if (programId && (await isAnchorProgramDeployed(connection))) {
+    const matchPda = deriveMatchPda(programId, receipt.matchId);
+    const matchInfo = await connection.getAccountInfo(matchPda, 'confirmed');
+    const isSameHost =
+      matchInfo &&
+      matchInfo.data.length >= 40 &&
+      Buffer.from(matchInfo.data.subarray(8, 40)).equals(publicKey.toBuffer());
+
+    if (!matchInfo) {
+      tx.add(await buildInitializeMatchIx(programId, publicKey, receipt.matchId));
+      tx.add(
+        await buildRecordMatchResultIx({
+          programId,
+          host: publicKey,
+          matchId: receipt.matchId,
+          winner: receipt.winner,
+          redTowersDestroyed: receipt.redTowersDestroyed,
+          blueTowersDestroyed: receipt.blueTowersDestroyed,
+          digestHex: receipt.digestHex,
+        })
+      );
+      usedAnchorProgram = true;
+    } else if (isSameHost) {
+      tx.add(
+        await buildRecordMatchResultIx({
+          programId,
+          host: publicKey,
+          matchId: receipt.matchId,
+          winner: receipt.winner,
+          redTowersDestroyed: receipt.redTowersDestroyed,
+          blueTowersDestroyed: receipt.blueTowersDestroyed,
+          digestHex: receipt.digestHex,
+        })
+      );
+      usedAnchorProgram = true;
+    }
+  }
+
+  if (!usedAnchorProgram) {
+    tx.add(
+      SystemProgram.transfer({
+        fromPubkey: publicKey,
+        toPubkey: publicKey,
+        lamports: 1,
+      })
+    );
+  }
+
+  tx.add(createMemoInstruction(memoPayload, publicKey));
 
   const latestBlockhash = await connection.getLatestBlockhash('confirmed');
   tx.feePayer = publicKey;
@@ -110,5 +184,6 @@ export async function sendMatchResultTransaction(params: {
   return {
     signature,
     explorerUrl: getDevnetTxExplorerUrl(signature),
+    usedAnchorProgram,
   };
 }
