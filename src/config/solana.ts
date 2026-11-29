@@ -8,9 +8,9 @@ export const SOLANA_PLAYGROUND_URL = 'https://beta.solpg.io/';
 export const MEMO_PROGRAM_ID = 'MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr';
 
 // Program ID del contrato Anchor Rust (`programs/byte_royale_arena/src/lib.rs`) desplegado en Devnet.
-// Configura VITE_SOLANA_PROGRAM_ID en Vercel (o reemplaza este valor tras desplegar en beta.solpg.io).
 export const BYTE_ROYALE_PROGRAM_ID: string =
-  import.meta.env.VITE_SOLANA_PROGRAM_ID?.trim() || '';
+  import.meta.env.VITE_SOLANA_PROGRAM_ID?.trim() ||
+  'CE1TZ5bVsMoi9K4xVAdRpRQQuAqynE8AiY6Lb6FyQ4W1';
 
 // Monto simbólico de predicción en Solana Devnet
 export const PREDICTION_AMOUNT_SOL = 0.001;

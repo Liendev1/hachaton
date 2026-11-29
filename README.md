@@ -10,7 +10,7 @@
 - **Byte Arena Spec:** [`BYTE_GAME_SPEC.md`](./BYTE_GAME_SPEC.md) (upload to `https://app.bytearena.fun/games`)
 - **Solana Network:** Devnet (`https://api.devnet.solana.com`)
 - **Anchor Rust Program Source:** [`programs/byte_royale_arena/src/lib.rs`](./programs/byte_royale_arena/src/lib.rs)
-- **Devnet Program Address:** `PENDING_DEVNET_DEPLOY` *(replace after deploying `programs/byte_royale_arena/src/lib.rs` on Solana Playground `https://beta.solpg.io/` or `anchor deploy --provider.cluster devnet`, and set `VITE_SOLANA_PROGRAM_ID` in Vercel)*
+- **Devnet Program Address:** `CE1TZ5bVsMoi9K4xVAdRpRQQuAqynE8AiY6Lb6FyQ4W1` ([View on Solana Devnet Explorer](https://explorer.solana.com/address/CE1TZ5bVsMoi9K4xVAdRpRQQuAqynE8AiY6Lb6FyQ4W1?cluster=devnet))
 - **Solana Explorer (Devnet):** `https://explorer.solana.com/?cluster=devnet`
 - **Solana Faucet (Devnet):** `https://faucet.solana.com/`
 

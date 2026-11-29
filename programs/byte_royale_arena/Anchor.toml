@@ -5,7 +5,7 @@ resolution = true
 skip-lint = false
 
 [programs.devnet]
-byte_royale_arena = "11111111111111111111111111111111"
+byte_royale_arena = "CE1TZ5bVsMoi9K4xVAdRpRQQuAqynE8AiY6Lb6FyQ4W1"
 
 [registry]
 url = "https://api.apr.dev"

@@ -1,7 +1,7 @@
 use anchor_lang::prelude::*;
 use anchor_lang::system_program;
 
-declare_id!("11111111111111111111111111111111");
+declare_id!("CE1TZ5bVsMoi9K4xVAdRpRQQuAqynE8AiY6Lb6FyQ4W1");
 
 pub const SIDE_RED: u8 = 1;
 pub const SIDE_BLUE: u8 = 2;
