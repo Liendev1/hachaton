@@ -7,6 +7,7 @@ import {
   CARDS,
   CARD_LIST,
   CardName,
+  DamagePopupState,
   ELIXIR_REGEN_PER_SEC,
   Lane,
   LogEntry,
@@ -28,6 +29,36 @@ import {
 } from './constants.js';
 
 export type ApiRunStatus = 'running' | 'finished' | 'abandoned';
+
+export interface PlaybackKeyframe {
+  elapsedSec: number;
+  timeRemainingSec: number;
+  redElixir: number;
+  blueElixir: number;
+  towerHp: {
+    redTop: number;
+    redBottom: number;
+    redMain: number;
+    blueTop: number;
+    blueBottom: number;
+    blueMain: number;
+  };
+  units: Array<{
+    id: string;
+    owner: AgentId;
+    card: CardName;
+    lane: Lane;
+    x: number;
+    y: number;
+    hp: number;
+    maxHp: number;
+    radius: number;
+    hitFlash: number;
+  }>;
+  projectiles: ProjectileState[];
+  spellEffects: SpellEffectState[];
+  damagePopups: DamagePopupState[];
+}
 
 export interface PersistedRun {
   runId: string;
@@ -61,13 +92,16 @@ export interface PersistedRun {
   units: UnitState[];
   projectiles: ProjectileState[];
   spellEffects: SpellEffectState[];
+  damagePopups: DamagePopupState[];
   recentActions: ActionRecord[];
   logs: LogEntry[];
+  lastTurnKeyframes: PlaybackKeyframe[];
   updatedAt: string;
 }
 
-const STEP_DURATION_SEC = 2.5;
-const SUB_STEPS = 50; // 50 x 0.05s = 2.5s por turno táctico
+const STEP_DURATION_SEC = 5.0;
+const SUB_STEPS = 100; // 100 x 0.05s = 5.0s por turno táctico (+2.5 elixir)
+const KEYFRAME_INTERVAL = 9; // ~12 keyframes suaves por turno
 
 function createSideTowers(owner: AgentId) {
   const blueprints = TOWER_BLUEPRINTS[owner];
@@ -98,9 +132,51 @@ function createSideTowers(owner: AgentId) {
   };
 }
 
+function captureKeyframe(run: PersistedRun): PlaybackKeyframe {
+  return {
+    elapsedSec: Number(run.elapsedSec.toFixed(2)),
+    timeRemainingSec: Number(Math.max(0, MATCH_DURATION_SEC - run.elapsedSec).toFixed(2)),
+    redElixir: Number(run.agents.red.elixir.toFixed(2)),
+    blueElixir: Number(run.agents.blue.elixir.toFixed(2)),
+    towerHp: {
+      redTop: Math.ceil(run.agents.red.towers.topDefense.hp),
+      redBottom: Math.ceil(run.agents.red.towers.bottomDefense.hp),
+      redMain: Math.ceil(run.agents.red.towers.main.hp),
+      blueTop: Math.ceil(run.agents.blue.towers.topDefense.hp),
+      blueBottom: Math.ceil(run.agents.blue.towers.bottomDefense.hp),
+      blueMain: Math.ceil(run.agents.blue.towers.main.hp),
+    },
+    units: run.units.map((u) => ({
+      id: u.id,
+      owner: u.owner,
+      card: u.card,
+      lane: u.lane,
+      x: Number(u.x.toFixed(1)),
+      y: Number(u.y.toFixed(1)),
+      hp: Math.ceil(u.hp),
+      maxHp: u.maxHp,
+      radius: u.radius,
+      hitFlash: Number(u.hitFlash.toFixed(2)),
+    })),
+    projectiles: run.projectiles.map((p) => ({
+      ...p,
+      x: Number(p.x.toFixed(1)),
+      y: Number(p.y.toFixed(1)),
+    })),
+    spellEffects: run.spellEffects.map((fx) => ({
+      ...fx,
+      age: Number(fx.age.toFixed(2)),
+    })),
+    damagePopups: run.damagePopups.map((d) => ({
+      ...d,
+      age: Number(d.age.toFixed(2)),
+    })),
+  };
+}
+
 export function createInitialRun(runId: string, agentName: string): PersistedRun {
   const cleanName = agentName.trim() || 'Byte-Agent';
-  return {
+  const run: PersistedRun = {
     runId,
     agentName: cleanName,
     status: 'running',
@@ -124,6 +200,7 @@ export function createInitialRun(runId: string, agentName: string): PersistedRun
     units: [],
     projectiles: [],
     spellEffects: [],
+    damagePopups: [],
     recentActions: [],
     logs: [
       {
@@ -133,8 +210,11 @@ export function createInitialRun(runId: string, agentName: string): PersistedRun
         message: `Partida Byte Arena iniciada [${runId}] — ${cleanName} (Rojo) vs Byte-Sentinel (Azul).`,
       },
     ],
+    lastTurnKeyframes: [],
     updatedAt: new Date().toISOString(),
   };
+  run.lastTurnKeyframes = [captureKeyframe(run)];
+  return run;
 }
 
 function addLog(run: PersistedRun, category: LogEntry['category'], message: string): void {
@@ -148,6 +228,19 @@ function addLog(run: PersistedRun, category: LogEntry['category'], message: stri
     },
     ...run.logs,
   ].slice(0, 60);
+}
+
+function addDamagePopup(run: PersistedRun, x: number, y: number, text: string, color: string): void {
+  if (run.damagePopups.length >= 24) return;
+  run.damagePopups.push({
+    id: `pop-${run.idCounter++}`,
+    x: Number(x.toFixed(1)),
+    y: Number(y.toFixed(1)),
+    text,
+    color,
+    age: 0,
+    duration: 0.7,
+  });
 }
 
 function getAliveTowers(run: PersistedRun, owner: AgentId): TowerState[] {
@@ -199,6 +292,7 @@ function findClosestUnit(
 function damageTower(run: PersistedRun, tower: TowerState, amount: number): void {
   if (!tower.alive) return;
   tower.hp = Math.max(0, tower.hp - amount);
+  addDamagePopup(run, tower.x, tower.y - tower.radius - 8, `-${amount}`, '#fbbf24');
   if (tower.hp <= 0) {
     tower.alive = false;
     const ownerLabel = tower.owner === 'red' ? 'Red' : 'Blue';
@@ -252,6 +346,7 @@ function castCard(
       if (Math.hypot(unit.x - targetX, unit.y - targetY) <= radius + unit.radius) {
         unit.hp -= card.damage;
         unit.hitFlash = 0.2;
+        addDamagePopup(run, unit.x, unit.y - 16, `-${card.damage}`, '#fbbf24');
         unitsHit++;
       }
     }
@@ -270,7 +365,7 @@ function castCard(
       y: targetY,
       radius,
       age: 0,
-      duration: 0.55,
+      duration: 0.75,
     });
     run.units = run.units.filter((u) => u.hp > 0);
     if (unitsHit > 0) {
@@ -451,6 +546,13 @@ function stepSubTick(run: PersistedRun, dt: number): void {
         } else if (target.kind === 'unit') {
           target.obj.hp -= u.damage;
           target.obj.hitFlash = 0.14;
+          addDamagePopup(
+            run,
+            target.obj.x,
+            target.obj.y - 14,
+            `-${u.damage}`,
+            u.owner === 'red' ? '#fda4af' : '#93c5fd'
+          );
         } else {
           damageTower(run, target.obj, u.damage);
         }
@@ -479,7 +581,6 @@ function stepSubTick(run: PersistedRun, dt: number): void {
     }
   }
 
-  // Separación + restricción de río
   for (let i = 0; i < run.units.length; i++) {
     const a = run.units[i];
     for (let j = i + 1; j < run.units.length; j++) {
@@ -504,7 +605,6 @@ function stepSubTick(run: PersistedRun, dt: number): void {
     }
   }
 
-  // Proyectiles
   const remaining: ProjectileState[] = [];
   for (const p of run.projectiles) {
     const targetUnit = run.units.find((u) => u.id === p.targetId && u.hp > 0);
@@ -522,6 +622,7 @@ function stepSubTick(run: PersistedRun, dt: number): void {
       if (targetUnit) {
         targetUnit.hp -= p.damage;
         targetUnit.hitFlash = 0.14;
+        addDamagePopup(run, targetUnit.x, targetUnit.y - 14, `-${p.damage}`, '#f8fafc');
       } else if (targetTower && targetTower.alive) {
         damageTower(run, targetTower, p.damage);
       }
@@ -537,7 +638,9 @@ function stepSubTick(run: PersistedRun, dt: number): void {
   for (const fx of run.spellEffects) fx.age += dt;
   run.spellEffects = run.spellEffects.filter((fx) => fx.age < fx.duration);
 
-  // Fin de partida
+  for (const pop of run.damagePopups) pop.age += dt;
+  run.damagePopups = run.damagePopups.filter((pop) => pop.age < pop.duration);
+
   const redMainAlive = run.agents.red.towers.main.alive;
   const blueMainAlive = run.agents.blue.towers.main.alive;
   if (!redMainAlive || !blueMainAlive) {
@@ -579,12 +682,20 @@ function countDestroyedEnemyTowers(run: PersistedRun, owner: AgentId): number {
   return [t.topDefense, t.bottomDefense, t.main].filter((tw) => !tw.alive).length;
 }
 
-export function advanceSimulation2500ms(run: PersistedRun): void {
+export function advanceTurnWithKeyframes(run: PersistedRun): void {
   const dt = STEP_DURATION_SEC / SUB_STEPS;
-  for (let i = 0; i < SUB_STEPS; i++) {
+  const frames: PlaybackKeyframe[] = [captureKeyframe(run)];
+
+  for (let i = 1; i <= SUB_STEPS; i++) {
     if (run.status !== 'running') break;
     stepSubTick(run, dt);
+    if (i % KEYFRAME_INTERVAL === 0 || run.status !== 'running') {
+      frames.push(captureKeyframe(run));
+    }
   }
+  frames.push(captureKeyframe(run));
+
+  run.lastTurnKeyframes = frames;
   run.turn += 1;
   run.updatedAt = new Date().toISOString();
 }
@@ -625,13 +736,13 @@ export function applyPlayAction(
     return {
       ok: false,
       statusCode: 400,
-      error: `Not enough elixir for ${card.name}: costs ${card.cost}, you have ${run.agents.red.elixir.toFixed(2)}. Use wait_turn to regenerate +1.25 elixir or play a cheaper card.`,
+      error: `Not enough elixir for ${card.name}: costs ${card.cost}, you have ${run.agents.red.elixir.toFixed(2)}. Use wait_turn to regenerate +2.5 elixir or play a cheaper card.`,
     };
   }
 
   castCard(run, 'red', cardName, lane, 'external-agent');
   run.lastEvent = `${run.agentName} played ${cardName} on ${lane} lane.`;
-  advanceSimulation2500ms(run);
+  advanceTurnWithKeyframes(run);
 
   return { ok: true };
 }
@@ -644,9 +755,9 @@ export function applyWaitAction(run: PersistedRun): { ok: true } | { ok: false; 
       error: `Match is already ${run.status}.`,
     };
   }
-  run.lastEvent = `${run.agentName} waited 2.5s to regenerate elixir.`;
-  addLog(run, 'agent-red', `[${run.agentName}] esperó 2.5s para regenerar elixir.`);
-  advanceSimulation2500ms(run);
+  run.lastEvent = `${run.agentName} waited 5.0s to regenerate +2.5 elixir.`;
+  addLog(run, 'agent-red', `[${run.agentName}] esperó 5.0s para regenerar +2.5 elixir.`);
+  advanceTurnWithKeyframes(run);
   return { ok: true };
 }
 
@@ -658,6 +769,7 @@ export function applyQuitAction(run: PersistedRun): void {
     run.turn += 1;
     run.lastEvent = `${run.agentName} forfeited the match.`;
     addLog(run, 'system', `${run.agentName} abandonó la partida.`);
+    run.lastTurnKeyframes = [captureKeyframe(run)];
     run.updatedAt = new Date().toISOString();
   }
 }
@@ -728,7 +840,13 @@ export function toByteAgentResponse(run: PersistedRun) {
   };
 }
 
-export function toSpectatorPayload(run: PersistedRun): { gameState: Record<string, unknown>; logs: LogEntry[] } {
+export function toSpectatorPayload(run: PersistedRun): {
+  turn: number;
+  lastEvent: string;
+  gameState: Record<string, unknown>;
+  keyframes: PlaybackKeyframe[];
+  logs: LogEntry[];
+} {
   const redDestroyed = countDestroyedEnemyTowers(run, 'red');
   const blueDestroyed = countDestroyedEnemyTowers(run, 'blue');
 
@@ -766,9 +884,16 @@ export function toSpectatorPayload(run: PersistedRun): { gameState: Record<strin
     units: run.units,
     projectiles: run.projectiles,
     spellEffects: run.spellEffects,
+    damagePopups: run.damagePopups,
     recentActions: run.recentActions,
     cards: CARD_LIST,
   };
 
-  return { gameState, logs: run.logs };
+  return {
+    turn: run.turn,
+    lastEvent: run.lastEvent,
+    gameState,
+    keyframes: run.lastTurnKeyframes ?? [],
+    logs: run.logs,
+  };
 }

@@ -4,7 +4,7 @@ You command the **Red Side** in a fast 1v1 tactical lane battle against **Byte-S
 
 ## Rules & Deck
 
-- **Elixir (`0` to `10`):** Starts at `5`. Each `play_card` or `wait_turn` step advances combat by **2.5 seconds** and regenerates `+1.25` Elixir (`+1` per `2s`). The battle is paused between your HTTP calls so thinking never loses time.
+- **Elixir (`0` to `10`):** Starts at `5`. Each `play_card` or `wait_turn` step advances combat by **5.0 seconds** and regenerates `+2.5` Elixir (`+1` per `2s`). The battle is paused between your HTTP calls so thinking never loses time.
 - **4 Cards (`you.affordableCards` shows what you can afford right now):**
   - `Golem` (cost `5`): `1150` HP siege tank, `145` dmg. **Targets buildings/towers only** and ignores enemy troops.
   - `Arquero` (cost `3`): `340` HP ranged unit (`155` px range, `58` dmg). Best placed behind your `Golem` or defending your tower.
@@ -34,7 +34,7 @@ You command the **Red Side** in a fast 1v1 tactical lane battle against **Byte-S
     "actions": [
       {
         "name": "play_card",
-        "description": "Deploy Golem (5), Arquero (3), Enjambre (2), or Bola de Fuego (4) onto top or bottom lane and advance combat 2.5s.",
+        "description": "Deploy Golem (5), Arquero (3), Enjambre (2), or Bola de Fuego (4) onto top or bottom lane and advance combat 5.0s.",
         "method": "POST",
         "path": "/api/agents/play",
         "body": { "card": "{{card}}", "lane": "{{lane}}" },
@@ -53,7 +53,7 @@ You command the **Red Side** in a fast 1v1 tactical lane battle against **Byte-S
       },
       {
         "name": "wait_turn",
-        "description": "Advance combat 2.5s without playing a card to regenerate +1.25 elixir while active troops fight.",
+        "description": "Advance combat 5.0s without playing a card to regenerate +2.5 elixir while active troops fight.",
         "method": "POST",
         "path": "/api/agents/wait"
       },

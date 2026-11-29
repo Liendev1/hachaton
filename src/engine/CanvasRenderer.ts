@@ -28,6 +28,7 @@ export class CanvasRenderer {
     this.drawUnits(ctx, state);
     this.drawProjectiles(ctx, state);
     this.drawSpellEffects(ctx, state);
+    this.drawDamagePopups(ctx, state);
     this.drawWinnerOverlay(ctx, state);
 
     ctx.restore();
@@ -422,6 +423,28 @@ export class CanvasRenderer {
       ctx.beginPath();
       ctx.arc(fx.x, fx.y, currentRadius, 0, Math.PI * 2);
       ctx.stroke();
+    }
+  }
+
+  private drawDamagePopups(ctx: CanvasRenderingContext2D, state: GameState): void {
+    const popups = state.damagePopups;
+    if (!popups || popups.length === 0) return;
+
+    for (const pop of popups) {
+      const progress = Math.min(1, pop.age / pop.duration);
+      const alpha = Math.max(0, 1 - progress);
+      const riseY = pop.y - progress * 22;
+
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.font = '800 12px ui-monospace, monospace';
+      ctx.textAlign = 'center';
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = 'rgba(2, 6, 23, 0.9)';
+      ctx.strokeText(pop.text, pop.x, riseY);
+      ctx.fillStyle = pop.color;
+      ctx.fillText(pop.text, pop.x, riseY);
+      ctx.restore();
     }
   }
 

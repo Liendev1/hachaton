@@ -88,6 +88,16 @@ export interface SpellEffectState {
   duration: number;
 }
 
+export interface DamagePopupState {
+  id: string;
+  x: number;
+  y: number;
+  text: string;
+  color: string;
+  age: number;
+  duration: number;
+}
+
 export interface ActionRecord {
   id: string;
   timestampSec: number;

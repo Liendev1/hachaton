@@ -18,6 +18,7 @@ import {
   AgentId,
   AgentSnapshot,
   CardName,
+  DamagePopupState,
   ExecuteActionResult,
   GameState,
   Lane,
@@ -56,6 +57,7 @@ export class GameEngine {
   private units: UnitState[] = [];
   private projectiles: ProjectileState[] = [];
   private spellEffects: SpellEffectState[] = [];
+  private damagePopups: DamagePopupState[] = [];
   private recentActions: ActionRecord[] = [];
   private idCounter = 1;
 
@@ -84,6 +86,7 @@ export class GameEngine {
     this.units = [];
     this.projectiles = [];
     this.spellEffects = [];
+    this.damagePopups = [];
     this.recentActions = [];
     this.demoController.reset();
 
@@ -270,6 +273,7 @@ export class GameEngine {
       units: this.units.map((u) => ({ ...u })),
       projectiles: this.projectiles.map((p) => ({ ...p })),
       spellEffects: this.spellEffects.map((fx) => ({ ...fx })),
+      damagePopups: this.damagePopups.map((d) => ({ ...d })),
       recentActions: this.recentActions.map((a) => ({ ...a })),
       cards: CARD_LIST,
     };
@@ -404,6 +408,7 @@ export class GameEngine {
       if (Math.hypot(unit.x - targetX, unit.y - targetY) <= radius + unit.radius) {
         unit.hp -= card.damage;
         unit.hitFlash = 0.2;
+        this.spawnDamagePopup(unit.x, unit.y - 16, `-${card.damage}`, '#fbbf24');
         unitsHit++;
       }
     }
@@ -514,6 +519,12 @@ export class GameEngine {
           } else if (combatTarget.kind === 'unit') {
             combatTarget.obj.hp -= unit.damage;
             combatTarget.obj.hitFlash = 0.14;
+            this.spawnDamagePopup(
+              combatTarget.obj.x,
+              combatTarget.obj.y - 14,
+              `-${unit.damage}`,
+              unit.owner === 'red' ? '#fda4af' : '#93c5fd'
+            );
           } else {
             this.damageTower(combatTarget.obj, unit.damage);
           }
@@ -616,6 +627,7 @@ export class GameEngine {
         if (targetUnit) {
           targetUnit.hp -= p.damage;
           targetUnit.hitFlash = 0.14;
+          this.spawnDamagePopup(targetUnit.x, targetUnit.y - 14, `-${p.damage}`, '#f8fafc');
         } else if (targetTower && targetTower.alive) {
           this.damageTower(targetTower, p.damage);
         }
@@ -635,11 +647,30 @@ export class GameEngine {
       fx.age += dt;
     }
     this.spellEffects = this.spellEffects.filter((fx) => fx.age < fx.duration);
+
+    for (const pop of this.damagePopups) {
+      pop.age += dt;
+    }
+    this.damagePopups = this.damagePopups.filter((pop) => pop.age < pop.duration);
+  }
+
+  private spawnDamagePopup(x: number, y: number, text: string, color: string): void {
+    if (this.damagePopups.length >= 24) return;
+    this.damagePopups.push({
+      id: `pop-${this.idCounter++}`,
+      x: x + (Math.random() - 0.5) * 10,
+      y,
+      text,
+      color,
+      age: 0,
+      duration: 0.65,
+    });
   }
 
   private damageTower(tower: TowerState, amount: number): void {
     if (!tower.alive) return;
     tower.hp = Math.max(0, tower.hp - amount);
+    this.spawnDamagePopup(tower.x, tower.y - tower.radius - 8, `-${amount}`, '#fbbf24');
     if (tower.hp <= 0) {
       tower.alive = false;
       const ownerLabel = tower.owner === 'red' ? 'Rojo' : 'Azul';

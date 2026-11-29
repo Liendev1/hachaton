@@ -94,6 +94,16 @@ export interface SpellEffectState {
   duration: number;
 }
 
+export interface DamagePopupState {
+  id: string;
+  x: number;
+  y: number;
+  text: string;
+  color: string;
+  age: number;
+  duration: number;
+}
+
 export interface AgentSnapshot {
   id: AgentId;
   name: string;
@@ -135,6 +145,7 @@ export interface GameState {
   units: UnitState[];
   projectiles: ProjectileState[];
   spellEffects: SpellEffectState[];
+  damagePopups?: DamagePopupState[];
   recentActions: ActionRecord[];
   cards: CardDefinition[];
 }
